@@ -199,37 +199,28 @@ class CitationManager:
                     if counters:
                         self._plan_counter = counters.get("plan_counter", 0)
                         self._block_counters = counters.get("block_counters", {})
-                    else:
-                        # Fallback: restore counters from existing citations
-                        self._restore_counters_from_citations()
+                    # Saved counters can lag behind explicitly supplied IDs.
+                    for citation_id in self._citations:
+                        self._advance_counter(citation_id)
             except Exception as e:
                 print(f"⚠️ Failed to load citation file: {e}")
                 self._citations = {}
         else:
             self._citations = {}
 
-    def _restore_counters_from_citations(self):
-        """Restore citation counters from existing citations to avoid ID conflicts"""
-        for citation_id in self._citations.keys():
-            if citation_id.startswith("PLAN-"):
-                try:
-                    num = int(citation_id.replace("PLAN-", ""))
-                    self._plan_counter = max(self._plan_counter, num)
-                except ValueError:
-                    pass
-            elif citation_id.startswith("CIT-"):
-                try:
-                    parts = citation_id.replace("CIT-", "").split("-")
-                    if len(parts) == 2:
-                        block_num = parts[0]
-                        seq_num = int(parts[1])
-                        if block_num not in self._block_counters:
-                            self._block_counters[block_num] = 0
-                        self._block_counters[block_num] = max(
-                            self._block_counters[block_num], seq_num
-                        )
-                except (ValueError, IndexError):
-                    pass
+    def _advance_counter(self, citation_id: str) -> None:
+        """Keep generated IDs ahead of both stored and newly added citations."""
+        try:
+            match citation_id.split("-"):
+                case ["PLAN", sequence]:
+                    self._plan_counter = max(self._plan_counter, int(sequence))
+                case ["CIT", block, sequence]:
+                    self._block_counters[block] = max(
+                        self._block_counters.get(block, 0), int(sequence)
+                    )
+        except ValueError:
+            # Non-numeric IDs do not participate in either sequence.
+            return
 
     def _build_citations_payload(self) -> dict[str, Any]:
         """Build a detached snapshot of current citation state for disk persistence."""
@@ -378,6 +369,7 @@ class CitationManager:
                 citation_info = self._extract_generic_citation(citation_id, tool_type, tool_trace)
 
             if citation_info:
+                self._advance_counter(citation_id)
                 self._citations[citation_id] = citation_info
                 # A late block can change the numbers of earlier results too.
                 self._ref_number_map = {}

@@ -21,6 +21,26 @@ def _trace() -> SimpleNamespace:
     return SimpleNamespace(query="What is RAG?", summary="Retrieved sources", timestamp="now")
 
 
+@pytest.mark.parametrize("reload", [False, True])
+def test_explicit_citation_ids_advance_their_own_counters(tmp_path, reload):
+    manager = CitationManager("resume", cache_dir=tmp_path)
+    for citation_id in ("PLAN-01", "CIT-2-03", "CIT-2-01"):
+        assert manager.add_citation(citation_id, "rag", _trace(), "Saved source")
+
+    if reload:
+        # Older files can have counters behind their explicitly added sources.
+        path = tmp_path / "citations.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["counters"] = {"plan_counter": 0, "block_counters": {"2": 0, "3": 5}}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        manager = CitationManager("resume", cache_dir=tmp_path)
+        assert manager.generate_research_citation_id("block_3") == "CIT-3-06"
+
+    assert manager.generate_research_citation_id("block_2") == "CIT-2-04"
+    assert manager.generate_plan_citation_id() == "PLAN-02"
+    assert manager.generate_research_citation_id("block_1") == "CIT-1-01"
+
+
 def test_reference_numbers_refresh_when_an_earlier_block_finishes_late(tmp_path):
     manager = CitationManager("research-order", cache_dir=tmp_path)
     assert manager.add_citation("CIT-2-01", "rag", _trace(), "Second block")
@@ -238,8 +258,9 @@ async def test_add_citation_async_offloads_save_without_blocking_event_loop(tmp_
 
     # Event loop remains responsive while the worker thread is blocked on disk I/O.
     next_id = await manager.generate_research_citation_id_async("block_1")
-    assert next_id == "CIT-1-01"
     allow_write.set()
+    # The ID is reserved as soon as the citation is recorded, even during the write.
+    assert next_id == "CIT-1-02"
 
     assert await save_task is True
     assert ticks >= 1
