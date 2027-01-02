@@ -103,8 +103,10 @@ def _derive_title(content: str, fallback: str = "Untitled draft") -> str:
 
 
 _FENCE = re.compile(r"^\s*(```|~~~)")
-_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
-_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+# A destination can contain balanced parentheses, e.g. Function_(mathematics).
+_DESTINATION = r"\((?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*\)"
+_IMAGE = re.compile(r"!\[[^\]]*\]" + _DESTINATION)
+_LINK = re.compile(r"\[([^\]]*)\]" + _DESTINATION)
 _TAG = re.compile(r"</?[A-Za-z][^>]*>")
 _LINE_MARK = re.compile(r"^(?:#{1,6}\s+|>\s?|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)+")
 _EMPHASIS = re.compile(r"(\*\*|__|~~|`)")

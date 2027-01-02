@@ -116,3 +116,17 @@ async def test_dashboard_can_still_call_the_route_directly(storage, monkeypatch)
     monkeypatch.setattr(co_writer, "get_co_writer_storage", lambda: storage)
     storage.create_document(title="Page", content="body")
     assert [row.title for row in (await co_writer.list_documents())["documents"]] == ["Page"]
+
+
+def test_parentheses_in_link_destinations_stay_out_of_preview_and_search(storage):
+    body = (
+        "Read [the definition](https://example.org/Function_(math)#History) here. "
+        "![Plot](https://example.org/plot_(v2).png)"
+    )
+    storage.create_document(title="Functions", content=body)
+
+    assert found(storage, "history") == []
+    assert found(storage, ".png") == []
+    assert found(storage, "definition here") == ["Functions"]
+    assert found(storage, "Plot") == ["Functions"]
+    assert storage.list_documents()[0].preview == "Read the definition here."
