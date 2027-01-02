@@ -533,3 +533,21 @@ async def test_leftover_files_deleted_or_renamed_meanwhile_are_not_requested(
         assert result.ok is True
 
     assert state["downloads"] == ["a.md", "kept.md", "new.md"]
+
+
+@pytest.mark.asyncio
+async def test_ipynb_stream_fragments_keep_their_original_boundaries(tmp_path: Path) -> None:
+    outputs = [
+        {"output_type": "stream", "name": "stdout", "text": "Loss: 0."},
+        {"output_type": "stream", "name": "stdout", "text": ["125\n", "Done\n"]},
+        {"output_type": "stream", "name": "stderr", "text": "Warning"},
+        {"output_type": "stream", "name": "stdout", "text": "Next"},
+    ]
+    path = tmp_path / "metrics.ipynb"
+    path.write_text(
+        json.dumps({"cells": [{"cell_type": "code", "outputs": outputs}]}), encoding="utf-8"
+    )
+
+    rendered = await FileTypeRouter.read_text_file(str(path))
+
+    assert "Loss: 0.125\nDone\n\nWarning\n\nNext" in rendered

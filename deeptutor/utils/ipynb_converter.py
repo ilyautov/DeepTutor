@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from itertools import groupby
 import json
 from typing import Any
 
@@ -14,6 +16,21 @@ def _join_source(value: Any) -> str:
     if isinstance(value, list):
         return "".join(str(part) for part in value)
     return ""
+
+
+def _cell_outputs(outputs: list[Any]) -> Iterator[str]:
+    """Adjacent writes to the same stream can split a word or number."""
+
+    def stream_name(item: Any) -> str | None:
+        if isinstance(item, dict) and item.get("output_type") == "stream":
+            return str(item.get("name", "stdout"))
+        return None
+
+    for name, group in groupby(outputs, key=stream_name):
+        if name is None:
+            yield from (_extract_output_text(item) for item in group if isinstance(item, dict))
+        else:
+            yield "".join(_extract_output_text(item) for item in group).strip()
 
 
 def _extract_output_text(output: dict[str, Any]) -> str:
@@ -33,7 +50,8 @@ def _extract_output_text(output: dict[str, Any]) -> str:
     else:
         return ""
 
-    text = text.strip()
+    if output_type != "stream":
+        text = text.strip()
     if len(text) > _MAX_OUTPUT_CHARS:
         text = text[:_MAX_OUTPUT_CHARS].rstrip() + "\n... [truncated]"
     return text
@@ -84,11 +102,7 @@ def ipynb_to_markdown(raw_text: str, title: str = "") -> str:
                 parts.append(f"```{language}\n{source}\n```")
             outputs = cell.get("outputs")
             if isinstance(outputs, list):
-                rendered_outputs = [
-                    text
-                    for item in outputs
-                    if isinstance(item, dict) and (text := _extract_output_text(item))
-                ]
+                rendered_outputs = [text for text in _cell_outputs(outputs) if text]
                 if rendered_outputs:
                     joined = "\n\n".join(rendered_outputs)
                     parts.append(f"Output:\n```text\n{joined}\n```")
