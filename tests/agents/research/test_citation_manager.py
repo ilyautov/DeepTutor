@@ -185,3 +185,23 @@ def test_web_report_citation_keeps_escaped_links(tmp_path):
     assert manager.format_citation_for_report("CIT-1-01") == (
         'Web Search: What is RAG?<br><a href="https://example.com/?a=1&amp;b=2">A &amp; B</a>'
     )
+
+
+@pytest.mark.parametrize("reload", [False, True])
+def test_explicit_citation_ids_advance_their_own_counters(tmp_path, reload):
+    manager = CitationManager("resume", cache_dir=tmp_path)
+    for citation_id in ("PLAN-01", "CIT-2-03", "CIT-2-01"):
+        assert manager.add_citation(citation_id, "rag", _trace(), "Saved source")
+
+    if reload:
+        # Older files can have counters behind their explicitly added sources.
+        path = tmp_path / "citations.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["counters"] = {"plan_counter": 0, "block_counters": {"2": 0, "3": 5}}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        manager = CitationManager("resume", cache_dir=tmp_path)
+        assert manager.generate_research_citation_id("block_3") == "CIT-3-06"
+
+    assert manager.generate_research_citation_id("block_2") == "CIT-2-04"
+    assert manager.generate_plan_citation_id() == "PLAN-02"
+    assert manager.generate_research_citation_id("block_1") == "CIT-1-01"
