@@ -33,6 +33,7 @@ from deeptutor.reading.models import (
     ReadingError,
 )
 from deeptutor.reading.store import ReadingStore
+from deeptutor.utils.filenames import fit_filename_bytes
 
 logger = logging.getLogger(__name__)
 
@@ -93,8 +94,7 @@ def _export_pdf(
     if raw_path is None or not raw_path.is_file():
         raise ReadingError(f"{manifest.filename}: the original file is no longer available")
 
-    stem = _stem(manifest.filename)
-    filename = f"{stem}-annotated.pdf"
+    filename = _export_filename(manifest.filename, "-annotated.pdf")
 
     if not annotations:
         # Nothing to draw — hand back the original bytes rather than paying a
@@ -243,10 +243,14 @@ def _export_markdown(
 
     text = "\n".join(lines).rstrip() + "\n"
     return ExportResult(
-        filename=f"{_stem(manifest.filename)}-annotations.md",
+        filename=_export_filename(manifest.filename, "-annotations.md"),
         media_type="text/markdown; charset=utf-8",
         data=text.encode("utf-8"),
     )
+
+
+def _export_filename(filename: str, suffix: str) -> str:
+    return fit_filename_bytes(_stem(filename) + suffix, suffix=suffix)
 
 
 def _stem(filename: str) -> str:

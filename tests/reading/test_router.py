@@ -10,6 +10,7 @@ import asyncio
 import io
 from pathlib import Path
 import sqlite3
+from urllib.parse import unquote
 import zipfile
 
 from fastapi import FastAPI
@@ -21,6 +22,7 @@ from deeptutor.learning.storage import LearningStore
 from deeptutor.reading import ReadingCatalogStore, ReadingError, ReadingStore
 from deeptutor.services.path_service import PathService
 from deeptutor.services.session import get_sqlite_session_store
+from deeptutor.utils.filenames import NAME_MAX_BYTES
 
 pymupdf = pytest.importorskip("pymupdf")
 
@@ -853,6 +855,24 @@ def test_export_filename_survives_non_ascii(client: TestClient) -> None:
 
     disposition = response.headers["content-disposition"]
     assert "filename*=UTF-8''" in disposition
+
+
+@pytest.mark.parametrize(
+    "fmt, suffix", [("pdf", "-annotated.pdf"), ("markdown", "-annotations.md")]
+)
+def test_export_keeps_the_suffix_on_long_multilingual_names(
+    client: TestClient, fmt: str, suffix: str
+) -> None:
+    # The upload fits, but appending the export suffix would exceed the limit.
+    material = _upload(client, name="课" * 83 + ".pdf")
+    response = client.get(
+        f"/api/reading/materials/{material['material_id']}/export", params={"fmt": fmt}
+    )
+
+    assert response.status_code == 200
+    name = unquote(response.headers["content-disposition"].split("filename*=UTF-8''")[1])
+    assert len(name.encode("utf-8")) <= NAME_MAX_BYTES
+    assert name == "课" * ((NAME_MAX_BYTES - len(suffix)) // 3) + suffix
 
 
 def test_export_rejects_an_unknown_format(client: TestClient) -> None:
