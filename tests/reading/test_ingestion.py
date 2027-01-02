@@ -715,6 +715,14 @@ def test_caption_flashes_become_stable_learning_segments() -> None:
     assert segments[1].start_seconds == 22.0
 
 
+def test_nested_caption_does_not_shorten_the_learning_segment() -> None:
+    cues = [
+        TranscriptSegment(0.0, 14.0, "Example"),
+        TranscriptSegment(1.0, 2.0, "aside"),
+    ]
+    assert build_transcript_segments(cues) == [TranscriptSegment(0.0, 14.0, "Example aside")]
+
+
 def test_transcript_normalization_has_a_storage_budget(monkeypatch) -> None:
     monkeypatch.setattr("deeptutor.reading.ingestion.MAX_TRANSCRIPT_BYTES", 8)
     cues = normalize_transcript_segments(

@@ -82,6 +82,17 @@ def test_segments_are_stable_learning_units() -> None:
     assert segments[1]["locator"] == 2
 
 
+def test_nested_caption_does_not_create_a_gap() -> None:
+    cues = [
+        {"start": 0, "end": 14, "text": "Example"},
+        {"start": 1, "end": 2, "text": "aside"},
+        {"start": 14, "end": 16, "text": "continues"},
+    ]
+    assert service.build_segments(cues) == [
+        {"locator": 1, "start": 0, "end": 16, "text": "Example aside continues"}
+    ]
+
+
 def test_transcript_normalization_enforces_the_storage_budget(monkeypatch) -> None:
     monkeypatch.setattr(service, "MAX_TRANSCRIPT_BYTES", 8)
     cues = service.normalize_cues(

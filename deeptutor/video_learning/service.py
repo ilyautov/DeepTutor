@@ -235,14 +235,15 @@ def build_segments(cues: list[dict[str, Any]]) -> list[dict[str, Any]]:
             current = dict(cue)
             continue
         gap = max(0.0, float(cue["start"]) - float(current["end"]))
-        length = float(cue["end"]) - float(current["start"])
+        merged_end = max(float(current["end"]), float(cue["end"]))
+        length = merged_end - float(current["start"])
         sentence_end = str(current["text"]).rstrip().endswith((".", "!", "?", "。", "！", "？"))
         if (
             length < MAX_SEGMENT_SECONDS
             and gap <= 4
             and not (length >= MIN_SEGMENT_SECONDS and sentence_end)
         ):
-            current["end"] = cue["end"]
+            current["end"] = merged_end
             current["text"] = f"{current['text']} {cue['text']}".strip()
         else:
             segments.append(current)

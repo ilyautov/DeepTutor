@@ -778,7 +778,8 @@ def build_transcript_segments(cues: Sequence[TranscriptSegment]) -> list[Transcr
             current = cue
             continue
         gap = max(0.0, cue.start_seconds - current.end_seconds)
-        length = cue.end_seconds - current.start_seconds
+        merged_end = max(current.end_seconds, cue.end_seconds)
+        length = merged_end - current.start_seconds
         sentence_end = current.text.rstrip().endswith((".", "!", "?", "。", "！", "？"))
         if (
             length < MAX_SEGMENT_SECONDS
@@ -787,7 +788,7 @@ def build_transcript_segments(cues: Sequence[TranscriptSegment]) -> list[Transcr
         ):
             current = TranscriptSegment(
                 current.start_seconds,
-                cue.end_seconds,
+                merged_end,
                 f"{current.text} {cue.text}".strip(),
             )
         else:
