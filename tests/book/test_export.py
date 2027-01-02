@@ -299,3 +299,17 @@ def test_export_filenames_survive_a_latin_1_hostile_title() -> None:
     # HTTP/1.1 headers are latin-1; this used to raise UnicodeEncodeError and 500.
     header.encode("latin-1")
     assert "filename*=UTF-8''" in header
+
+
+@pytest.mark.parametrize("answer", ["B", ""])
+def test_quiz_explanation_is_hidden_until_the_answer_is_revealed(answer: str) -> None:
+    question = {
+        "question": "What is 2+2?",
+        "correct_answer": answer,
+        "explanation": "Two pairs make four.",
+    }
+    block = _ready(BlockType.QUIZ, {"questions": [question, {"question": "Next?"}]})
+    html = MarkdownIt().render(render_block(block))
+
+    assert html.index("<details>") < html.index("Two pairs make four.") < html.index("</details>")
+    assert html.index("</details>") < html.index("Next?")

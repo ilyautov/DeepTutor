@@ -241,13 +241,14 @@ def _render_quiz(payload: dict[str, Any], labels: dict[str, str]) -> str:
                 "\n".join(f"- **{key.upper()}.** {value}" for key, value in options.items())
             )
         answer = _payload_text(question, "correct_answer")
-        if answer:
-            parts.append(
-                f"<details><summary>{labels['answer']}</summary>\n\n{answer}\n\n</details>"
-            )
         explanation = _payload_text(question, "explanation")
-        if explanation:
-            parts.append(f"_{explanation}_")
+        if answer or explanation:
+            parts.append(f"<details><summary>{labels['answer']}</summary>")
+            if answer:
+                parts.append(answer)
+            if explanation:
+                parts.append(f"_{explanation}_")
+            parts.append("</details>")
     return "\n\n".join(parts)
 
 
